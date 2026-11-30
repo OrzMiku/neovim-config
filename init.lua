@@ -60,7 +60,6 @@ map({ 'n', 'x' }, '<leader>y', [["+y]], { desc = 'Yank to system clipboard' })
 map({ 'n', 'x' }, '<leader>p', [["+p]], { desc = 'Paste from system clipboard' })
 map('n', '<leader>yr', ':let @+=expand("%:.") | echomsg "Copied path: " . expand("%:.")<CR>', { desc = 'Copy path (relative)' })
 map('n', '<leader>ya', ':let @+=expand("%:p") | echomsg "Copied path: " . expand("%:p")<CR>', { desc = 'Copy path (absolute)' })
-map('n', '<leader>tl', '<cmd>Lazy<cr>', { desc = 'Lazy' })
 
 --------------------------------------------------------------------------------
 --- Autocmds
@@ -79,20 +78,16 @@ vim.api.nvim_create_autocmd('LspProgress', {
   end,
 })
 
---------------------------------------------------------------------------------
---- Plugins
---------------------------------------------------------------------------------
-local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
+vim.api.nvim_create_autocmd('PackChanged', {
+  callback = function(ev)
+    local name, kind = ev.data.spec.name, ev.data.kind
+    if name == 'nvim-treesitter' and kind == 'update' then
+      if not ev.data.active then
+        vim.cmd.packadd 'nvim-treesitter'
+      end
+      vim.cmd 'TSUpdate'
+    end
+  end,
+})
 
-if not vim.uv.fs_stat(lazypath) then
-  local repo = 'https://github.com/folke/lazy.nvim.git'
-  vim.fn.system { 'git', 'clone', '--filter=blob:none', repo, '--branch=stable', lazypath }
-end
-
-vim.opt.rtp:prepend(lazypath)
-
-require('lazy').setup {
-  spec = { { import = 'plugins' } },
-  install = { colorscheme = { 'catppuccin-nvim' } },
-  rocks = { enabled = false },
-}
+require 'plugins'
