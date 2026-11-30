@@ -5,7 +5,6 @@ return {
   event = 'VeryLazy',
   opts = {
     spec = {
-      { '<leader>b', group = 'buffer', icon = { icon = '󰈔', color = 'cyan' } },
       { '<leader>c', group = 'code', icon = { icon = '', color = 'orange' }, mode = { 'n', 'x' } },
       { '<leader>f', group = 'find', icon = { icon = '', color = 'green' } },
       { '<leader>g', group = 'git', icon = { icon = '', color = 'orange' }, mode = { 'n', 'x' } },
