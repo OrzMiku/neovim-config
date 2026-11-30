@@ -9,9 +9,6 @@ vim.pack.add {
   'https://github.com/stevearc/oil.nvim',
   'https://github.com/alker0/chezmoi.vim',
   'https://github.com/nvim-treesitter/nvim-treesitter',
-  'https://github.com/mason-org/mason.nvim',
-  'https://github.com/neovim/nvim-lspconfig',
-  'https://github.com/mason-org/mason-lspconfig.nvim',
 }
 
 require('catppuccin').setup {}
@@ -30,16 +27,13 @@ vim.api.nvim_create_autocmd('FileType', {
   end,
 })
 
-require('mason').setup {}
-require('mason-lspconfig').setup {}
-vim.lsp.enable { 'nixd', 'tsrs' }
-vim.keymap.set('n', '<leader>tm', '<cmd>Mason<cr>', { desc = 'Mason' })
-
 --------------------------------------------------------------------------------
 --- Deferred
 --------------------------------------------------------------------------------
 vim.schedule(function()
   vim.pack.add {
+    'https://github.com/mason-org/mason.nvim',
+    'https://github.com/neovim/nvim-lspconfig',
     'https://github.com/ibhagwan/fzf-lua',
     'https://github.com/stevearc/conform.nvim',
     'https://github.com/lewis6991/gitsigns.nvim',
@@ -53,6 +47,21 @@ vim.schedule(function()
   }
 
   local map = vim.keymap.set
+
+  -- mason & lsp
+  require('mason').setup {}
+  map('n', '<leader>tm', '<cmd>Mason<cr>', { desc = 'Mason' })
+  vim.lsp.enable {
+    'nixd',
+    'tsrs',
+    'lua_ls',
+    'eslint',
+    'cssls',
+    'css_variables',
+    'cssmodules_ls',
+    'stylelint_lsp',
+    'jsonls',
+  }
 
   -- fzf-lua
   local fzf = require 'fzf-lua'
