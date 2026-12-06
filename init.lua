@@ -11,6 +11,7 @@ o.cursorline = true
 o.list = true
 o.scrolloff = 3
 o.signcolumn = 'yes'
+o.winborder = 'rounded'
 require('vim._core.ui2').enable {
   enable = true,
   msg = {
@@ -32,6 +33,8 @@ o.ignorecase = true
 o.smartcase = true
 o.splitbelow = true
 o.splitright = true
+vim.cmd.packadd 'cfilter'
+vim.cmd.packadd 'nvim.difftool'
 
 -- Folding
 o.foldtext = ''
@@ -44,8 +47,8 @@ vim.diagnostic.config {
   severity_sort = true,
   virtual_text = true,
   jump = {
-    on_jump = function()
-      vim.diagnostic.open_float()
+    on_jump = function(_, bufnr)
+      vim.diagnostic.open_float { bufnr = bufnr, scope = 'cursor', focus = false }
     end,
   },
 }
@@ -56,15 +59,23 @@ vim.diagnostic.config {
 local map = vim.keymap.set
 
 map('n', '<esc>', '<cmd>nohlsearch<cr>', { desc = 'Clear search highlight' })
+map('t', '<esc><esc>', '<c-\\><c-n>', { desc = 'Exit terminal mode' })
 map({ 'n', 'x' }, '<leader>y', [["+y]], { desc = 'Yank to system clipboard' })
 map({ 'n', 'x' }, '<leader>p', [["+p]], { desc = 'Paste from system clipboard' })
 map('n', '<leader>yr', ':let @+=expand("%:.") | echomsg "Copied path: " . expand("%:.")<CR>', { desc = 'Copy path (relative)' })
 map('n', '<leader>ya', ':let @+=expand("%:p") | echomsg "Copied path: " . expand("%:p")<CR>', { desc = 'Copy path (absolute)' })
+map('n', '<leader>tu', function()
+  vim.cmd.packadd 'nvim.undotree'
+  require('undotree').open()
+end, { desc = 'Undotree' })
 
 --------------------------------------------------------------------------------
 --- Autocmds
 --------------------------------------------------------------------------------
+local augroup = vim.api.nvim_create_augroup('user_core', { clear = true })
+
 vim.api.nvim_create_autocmd('LspProgress', {
+  group = augroup,
   callback = function(ev)
     local value = ev.data.params.value
     vim.api.nvim_echo({ { value.message or 'done' } }, false, {
@@ -79,9 +90,10 @@ vim.api.nvim_create_autocmd('LspProgress', {
 })
 
 vim.api.nvim_create_autocmd('PackChanged', {
+  group = augroup,
   callback = function(ev)
     local name, kind = ev.data.spec.name, ev.data.kind
-    if name == 'nvim-treesitter' and kind == 'update' then
+    if name == 'nvim-treesitter' and (kind == 'install' or kind == 'update') then
       if not ev.data.active then
         vim.cmd.packadd 'nvim-treesitter'
       end
