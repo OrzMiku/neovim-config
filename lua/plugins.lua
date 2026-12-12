@@ -53,6 +53,13 @@ vim.schedule(function()
   -- mason & lsp
   require('mason').setup {}
   map('n', '<leader>tm', '<cmd>Mason<cr>', { desc = 'Mason' })
+  vim.lsp.config('stylelint_lsp', {
+    settings = {
+      stylelint = {
+        validate = { 'css', 'postcss', 'scss', 'less' },
+      },
+    },
+  })
   vim.lsp.enable {
     'nixd',
     'tsrs',
