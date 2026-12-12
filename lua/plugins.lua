@@ -3,6 +3,22 @@
 --------------------------------------------------------------------------------
 vim.g['chezmoi#use_tmp_buffer'] = true
 
+-- The first vim.pack.add can install plugins from the lockfile.
+local treesitter_group = vim.api.nvim_create_augroup('user_treesitter', { clear = true })
+vim.api.nvim_create_autocmd('PackChanged', {
+  group = treesitter_group,
+  pattern = 'nvim-treesitter',
+  callback = function(ev)
+    if ev.data.kind == 'delete' then
+      return
+    end
+    if not ev.data.active then
+      vim.cmd.packadd 'nvim-treesitter'
+    end
+    vim.cmd 'TSUpdate'
+  end,
+})
+
 vim.pack.add {
   { src = 'https://github.com/catppuccin/nvim', name = 'catppuccin' },
   'https://github.com/nvim-mini/mini.icons',
@@ -22,8 +38,13 @@ require('oil').setup {}
 vim.keymap.set('n', '-', '<cmd>Oil<cr>', { desc = 'Open parent directory' })
 
 vim.api.nvim_create_autocmd('FileType', {
+  group = treesitter_group,
   callback = function(ev)
-    if pcall(vim.treesitter.start, ev.buf) then
+    local lang = vim.treesitter.language.get_lang(ev.match)
+    if not lang or not pcall(vim.treesitter.start, ev.buf, lang) then
+      return
+    end
+    if vim.treesitter.query.get(lang, 'indents') then
       vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
     end
   end,
@@ -81,13 +102,37 @@ vim.schedule(function()
   map('n', '<leader>ff', fzf.files, { desc = 'Find files' })
   map('n', '<leader>fb', fzf.buffers, { desc = 'Find buffers' })
   map('n', '<leader>fo', fzf.oldfiles, { desc = 'Find old files' })
-  map('n', '<leader>sg', fzf.live_grep, { desc = 'Live grep' })
   map('n', '<leader>fh', fzf.helptags, { desc = 'Find help' })
   map('n', '<leader>fk', fzf.keymaps, { desc = 'Find keymaps' })
   map('n', '<leader>f?', fzf.builtin, { desc = 'Find pickers' })
   map('n', '<leader>f.', fzf.resume, { desc = 'Resume last search' })
+
+  map('n', '<leader>sg', fzf.live_grep, { desc = 'Live grep' })
   map('n', '<leader>sb', fzf.blines, { desc = 'Lines in buffer' })
   map('n', '<leader>sw', fzf.grep_cword, { desc = 'Grep word under cursor' })
+  map('x', '<leader>sw', function()
+    local lines = vim.fn.getregion(vim.fn.getpos 'v', vim.fn.getpos '.', { type = vim.fn.mode() })
+    fzf.grep {
+      search = table.concat(lines, '\n'),
+      rg_glob = false,
+      rg_opts = #lines > 1 and '--multiline ' .. fzf.config.globals.grep.rg_opts or nil,
+    }
+  end, { desc = 'Grep selection' })
+
+  map('n', '<leader>xd', fzf.diagnostics_document, { desc = 'Document diagnostics' })
+  map('n', '<leader>xD', fzf.diagnostics_workspace, { desc = 'Workspace diagnostics' })
+  map('n', '<leader>xq', fzf.quickfix, { desc = 'Quickfix list' })
+  map('n', '<leader>xl', fzf.loclist, { desc = 'Location list' })
+
+  local function map_jump(key, method, command, desc)
+    map('n', key, function()
+      local clients = vim.lsp.get_clients { bufnr = 0, method = method }
+      return #clients > 0 and command or key
+    end, { expr = true, desc = desc })
+  end
+
+  map_jump('gd', 'textDocument/definition', '<cmd>FzfLua lsp_definitions<cr>', 'Definitions')
+  map_jump('gD', 'textDocument/declaration', '<cmd>FzfLua lsp_declarations<cr>', 'Declarations')
   map('n', 'gO', fzf.lsp_document_symbols, { desc = 'Document symbols' })
   map('n', 'gW', fzf.lsp_workspace_symbols, { desc = 'Workspace symbols' })
   map({ 'n', 'x' }, 'gra', fzf.lsp_code_actions, { desc = 'Code actions' })
@@ -100,10 +145,6 @@ vim.schedule(function()
   map('n', 'gri', fzf.lsp_implementations, { desc = 'Implementations' })
   map('n', 'grr', fzf.lsp_references, { desc = 'References' })
   map('n', 'grt', fzf.lsp_typedefs, { desc = 'Type definitions' })
-  map('n', 'gd', fzf.lsp_definitions, { desc = 'Definitions' })
-  map('n', 'gD', fzf.lsp_declarations, { desc = 'Declarations' })
-  map('n', '<leader>xd', fzf.diagnostics_document, { desc = 'Document diagnostics' })
-  map('n', '<leader>xD', fzf.diagnostics_workspace, { desc = 'Workspace diagnostics' })
 
   -- conform
   local prettier = { 'prettierd', 'prettier', stop_after_first = true }
@@ -128,6 +169,9 @@ vim.schedule(function()
     },
   }
   map({ 'n', 'x' }, '<leader>cf', function()
+    if vim.fn.mode() == vim.keycode '<C-v>' then
+      return vim.notify('Use V to select lines for formatting', vim.log.levels.WARN)
+    end
     conform.format {}
   end, { desc = 'Code format' })
 
@@ -139,6 +183,28 @@ vim.schedule(function()
         vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, desc = desc, silent = true })
       end
 
+      bmap('n', '[h', '<cmd>Gitsigns nav_hunk prev<cr>', 'Previous hunk')
+      bmap('n', ']h', '<cmd>Gitsigns nav_hunk next<cr>', 'Next hunk')
+
+      -- CodeDiff can open the file and claim ih before Gitsigns attaches.
+      local function bind_hunk_object()
+        local current = vim.fn.maparg('ih', 'o', false, true)
+        if current.buffer == 1 then
+          return current.callback == gitsigns.select_hunk
+        end
+        bmap({ 'o', 'x' }, 'ih', gitsigns.select_hunk, 'Select hunk')
+        return true
+      end
+
+      if not vim.api.nvim_buf_call(bufnr, bind_hunk_object) then
+        vim.api.nvim_create_autocmd('BufEnter', { buffer = bufnr, callback = bind_hunk_object })
+      end
+
+      bmap('n', '<leader>gp', gitsigns.preview_hunk, 'Preview hunk')
+      bmap('n', '<leader>gs', gitsigns.stage_hunk, 'Stage/unstage hunk')
+      bmap('x', '<leader>gs', function()
+        gitsigns.stage_hunk { vim.fn.line '.', vim.fn.line 'v' }
+      end, 'Stage/unstage selection')
       bmap('n', '<leader>gr', gitsigns.reset_hunk, 'Reset hunk')
       bmap('x', '<leader>gr', function()
         gitsigns.reset_hunk { vim.fn.line '.', vim.fn.line 'v' }
@@ -171,6 +237,7 @@ vim.schedule(function()
       { '<leader>x', group = 'lists', icon = { icon = '', color = 'yellow' } },
       { '<leader>t', group = 'tools', icon = { icon = '', color = 'purple' } },
       { '<leader>y', icon = { icon = '', color = 'yellow' }, mode = { 'n', 'x' } },
+      { '<leader>Y', group = 'copy path', icon = { icon = '', color = 'yellow' } },
       { '<leader>p', icon = { icon = '', color = 'green' }, mode = { 'n', 'x' } },
       { '[', group = 'previous', icon = { icon = '', color = 'blue' } },
       { ']', group = 'next', icon = { icon = '', color = 'blue' } },

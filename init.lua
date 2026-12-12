@@ -62,8 +62,8 @@ map('n', '<esc>', '<cmd>nohlsearch<cr>', { desc = 'Clear search highlight' })
 map('t', '<esc><esc>', '<c-\\><c-n>', { desc = 'Exit terminal mode' })
 map({ 'n', 'x' }, '<leader>y', [["+y]], { desc = 'Yank to system clipboard' })
 map({ 'n', 'x' }, '<leader>p', [["+p]], { desc = 'Paste from system clipboard' })
-map('n', '<leader>yr', ':let @+=expand("%:.") | echomsg "Copied path: " . expand("%:.")<CR>', { desc = 'Copy path (relative)' })
-map('n', '<leader>ya', ':let @+=expand("%:p") | echomsg "Copied path: " . expand("%:p")<CR>', { desc = 'Copy path (absolute)' })
+map('n', '<leader>Yr', '<cmd>let @+=expand("%:.") | echomsg "Copied path: " . expand("%:.")<cr>', { desc = 'Copy path (relative)' })
+map('n', '<leader>Ya', '<cmd>let @+=expand("%:p") | echomsg "Copied path: " . expand("%:p")<cr>', { desc = 'Copy path (absolute)' })
 map('n', '<leader>tu', function()
   vim.cmd.packadd 'nvim.undotree'
   require('undotree').open()
@@ -72,10 +72,8 @@ end, { desc = 'Undotree' })
 --------------------------------------------------------------------------------
 --- Autocmds
 --------------------------------------------------------------------------------
-local augroup = vim.api.nvim_create_augroup('user_core', { clear = true })
-
 vim.api.nvim_create_autocmd('LspProgress', {
-  group = augroup,
+  group = vim.api.nvim_create_augroup('user_core', { clear = true }),
   callback = function(ev)
     local value = ev.data.params.value
     vim.api.nvim_echo({ { value.message or 'done' } }, false, {
@@ -86,19 +84,6 @@ vim.api.nvim_create_autocmd('LspProgress', {
       status = value.kind ~= 'end' and 'running' or 'success',
       percent = value.percentage,
     })
-  end,
-})
-
-vim.api.nvim_create_autocmd('PackChanged', {
-  group = augroup,
-  callback = function(ev)
-    local name, kind = ev.data.spec.name, ev.data.kind
-    if name == 'nvim-treesitter' and (kind == 'install' or kind == 'update') then
-      if not ev.data.active then
-        vim.cmd.packadd 'nvim-treesitter'
-      end
-      vim.cmd 'TSUpdate'
-    end
   end,
 })
 
