@@ -91,6 +91,12 @@ vim.schedule(function()
   map('n', 'gO', fzf.lsp_document_symbols, { desc = 'Document symbols' })
   map('n', 'gW', fzf.lsp_workspace_symbols, { desc = 'Workspace symbols' })
   map({ 'n', 'x' }, 'gra', fzf.lsp_code_actions, { desc = 'Code actions' })
+  map('n', 'grA', function()
+    fzf.lsp_code_actions {
+      context = { only = { 'source' }, diagnostics = {} },
+      jump1 = false,
+    }
+  end, { desc = 'Source actions' })
   map('n', 'gri', fzf.lsp_implementations, { desc = 'Implementations' })
   map('n', 'grr', fzf.lsp_references, { desc = 'References' })
   map('n', 'grt', fzf.lsp_typedefs, { desc = 'Type definitions' })
