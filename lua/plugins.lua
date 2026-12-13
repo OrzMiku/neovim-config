@@ -3,7 +3,6 @@
 --------------------------------------------------------------------------------
 vim.g['chezmoi#use_tmp_buffer'] = true
 
--- The first vim.pack.add can install plugins from the lockfile.
 local treesitter_group = vim.api.nvim_create_augroup('user_treesitter', { clear = true })
 vim.api.nvim_create_autocmd('PackChanged', {
   group = treesitter_group,
@@ -60,7 +59,6 @@ vim.schedule(function()
     'https://github.com/ibhagwan/fzf-lua',
     'https://github.com/stevearc/conform.nvim',
     'https://github.com/lewis6991/gitsigns.nvim',
-    'https://github.com/nvim-lua/plenary.nvim',
     'https://github.com/NeogitOrg/neogit',
     'https://github.com/esmuellert/codediff.nvim',
     'https://github.com/nvim-mini/mini.indentscope',
