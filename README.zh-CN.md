@@ -1,10 +1,18 @@
 # chimivim
 
-个人使用的 Neovim 配置文件。
+这是我的 Neovim 配置。
 
-- 始终推荐使用最新版本的 Neovim。本配置直接采用最新的原生 API，不考虑旧版本兼容。
-- 安装插件需要 Git。
-- `fzf-lua` 需要 `rg` 和 `fzf`；`fd` 为可选依赖。
-- 推荐使用 Nerd Font 以正常显示图标。
-- 安装 Tree-sitter parser 时可能需要 C 编译器和 Tree-sitter CLI。
-- LSP、格式化工具及其运行环境按需安装，其中许多工具可以通过 Mason 管理。
+## 依赖
+
+| 需要 | 说明 |
+| --- | --- |
+| Neovim 0.13 及以上 | 编辑器本体。更旧的版本无法启动。 |
+| Git | 下载和更新插件。 |
+| fzf | 在列表中交互式选择。 |
+| ripgrep | 搜索文件内容。 |
+| Tree-sitter CLI | 驱动语法解析器的编译。 |
+| C 编译器 | 编译解析器的 C 源码。 |
+| curl 和 tar | 下载并解压解析器源码。 |
+| fd（可选） | 按文件名查找文件。 |
+| Nerd Font（可选） | 显示图标。 |
+| xclip 或 wl-clipboard（可选） | 在 Linux 上提供 + 寄存器。 |

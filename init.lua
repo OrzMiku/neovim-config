@@ -40,7 +40,7 @@ vim.cmd.packadd 'nvim.difftool'
 o.foldtext = ''
 o.foldlevel = 99
 o.foldmethod = 'expr'
-o.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+o.foldexpr = vim.treesitter.foldexpr
 
 -- Diagnostic
 vim.diagnostic.config {
@@ -58,12 +58,29 @@ vim.diagnostic.config {
 --------------------------------------------------------------------------------
 local map = vim.keymap.set
 
-map('n', '<esc>', '<cmd>nohlsearch<cr>', { desc = 'Clear search highlight' })
+map({ 'n', 'i', 's' }, '<esc>', function()
+  if vim.v.hlsearch == 1 then
+    vim.cmd.nohlsearch()
+  end
+  return '<esc>'
+end, { expr = true, desc = 'Clear search highlight' })
 map('t', '<esc><esc>', '<c-\\><c-n>', { desc = 'Exit terminal mode' })
 map({ 'n', 'x' }, '<leader>y', [["+y]], { desc = 'Yank to system clipboard' })
 map({ 'n', 'x' }, '<leader>p', [["+p]], { desc = 'Paste from system clipboard' })
-map('n', '<leader>Yr', '<cmd>let @+=expand("%:.") | echomsg "Copied path: " . expand("%:.")<cr>', { desc = 'Copy path (relative)' })
-map('n', '<leader>Ya', '<cmd>let @+=expand("%:p") | echomsg "Copied path: " . expand("%:p")<cr>', { desc = 'Copy path (absolute)' })
+map('n', '<leader>Yr', function()
+  local path = vim.fn.expand '%:.'
+  vim.fn.setreg('+', path)
+  vim.notify('Copied path: ' .. path)
+end, { desc = 'Copy path (relative)' })
+map('n', '<leader>Ya', function()
+  local path = vim.fn.expand '%:p'
+  vim.fn.setreg('+', path)
+  vim.notify('Copied path: ' .. path)
+end, { desc = 'Copy path (absolute)' })
+map('n', '<leader>th', '<cmd>checkhealth vim.lsp<cr>', { desc = 'Checkhealth: LSP' })
+map('n', '<leader>tp', '<cmd>checkhealth vim.pack<cr>', { desc = 'Checkhealth: plugins' })
+map('x', '>', '>gv', { desc = 'Indent right, keep selection' })
+map('x', '<', '<gv', { desc = 'Indent left, keep selection' })
 map('n', '<leader>tu', function()
   vim.cmd.packadd 'nvim.undotree'
   require('undotree').open()

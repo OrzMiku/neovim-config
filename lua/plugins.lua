@@ -8,7 +8,9 @@ vim.api.nvim_create_autocmd('PackChanged', {
   group = treesitter_group,
   pattern = 'nvim-treesitter',
   callback = function(ev)
-    if ev.data.kind == 'delete' then
+    -- Must be registered before the first vim.pack.add(), otherwise these events are missed.
+    local kind = ev.data.kind
+    if kind ~= 'install' and kind ~= 'update' then
       return
     end
     if not ev.data.active then
@@ -40,9 +42,10 @@ vim.api.nvim_create_autocmd('FileType', {
   group = treesitter_group,
   callback = function(ev)
     local lang = vim.treesitter.language.get_lang(ev.match)
-    if not lang or not pcall(vim.treesitter.start, ev.buf, lang) then
+    if not lang or not vim.treesitter.language.add(lang) then
       return
     end
+    vim.treesitter.start(ev.buf, lang)
     if vim.treesitter.query.get(lang, 'indents') then
       vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
     end
@@ -52,6 +55,7 @@ vim.api.nvim_create_autocmd('FileType', {
 --------------------------------------------------------------------------------
 --- Deferred
 --------------------------------------------------------------------------------
+-- Runs after the first screen is drawn: this is "startup, not blocking", not lazy loading.
 vim.schedule(function()
   vim.pack.add {
     'https://github.com/mason-org/mason.nvim',
@@ -65,6 +69,11 @@ vim.schedule(function()
     'https://github.com/folke/which-key.nvim',
     'https://github.com/brianhuster/live-preview.nvim',
     'https://github.com/nabekou29/open-by-http.nvim',
+    -- Installed at startup so the first InsertEnter / markdown open never clones synchronously.
+    'https://github.com/rafamadriz/friendly-snippets',
+    { src = 'https://github.com/saghen/blink.cmp', version = vim.version.range '1.*' },
+    -- Its plugin/ file self-initializes on rtp add, so the setup below is a no-op repeat.
+    'https://github.com/MeanderingProgrammer/render-markdown.nvim',
   }
 
   local map = vim.keymap.set
@@ -131,7 +140,6 @@ vim.schedule(function()
 
   map_jump('gd', 'textDocument/definition', '<cmd>FzfLua lsp_definitions<cr>', 'Definitions')
   map_jump('gD', 'textDocument/declaration', '<cmd>FzfLua lsp_declarations<cr>', 'Declarations')
-  map('n', 'gO', fzf.lsp_document_symbols, { desc = 'Document symbols' })
   map('n', 'gW', fzf.lsp_workspace_symbols, { desc = 'Workspace symbols' })
   map({ 'n', 'x' }, 'gra', fzf.lsp_code_actions, { desc = 'Code actions' })
   map('n', 'grA', function()
@@ -144,8 +152,14 @@ vim.schedule(function()
   map('n', 'grr', fzf.lsp_references, { desc = 'References' })
   map('n', 'grt', fzf.lsp_typedefs, { desc = 'Type definitions' })
 
+  vim.api.nvim_create_autocmd('LspAttach', {
+    callback = function(ev)
+      vim.keymap.set('n', 'gO', fzf.lsp_document_symbols, { buffer = ev.buf, desc = 'Document symbols' })
+    end,
+  })
+
   -- conform
-  local prettier = { 'prettierd', 'prettier', stop_after_first = true }
+  local prettier = { 'prettier' }
   local conform = require 'conform'
   conform.setup {
     default_format_opts = { lsp_format = 'fallback' },
@@ -181,8 +195,18 @@ vim.schedule(function()
         vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, desc = desc, silent = true })
       end
 
-      bmap('n', '[h', '<cmd>Gitsigns nav_hunk prev<cr>', 'Previous hunk')
-      bmap('n', ']h', '<cmd>Gitsigns nav_hunk next<cr>', 'Next hunk')
+      local function nav_hunk(direction, key)
+        return function()
+          if vim.wo.diff then
+            vim.cmd.normal { key, bang = true }
+            return
+          end
+          gitsigns.nav_hunk(direction)
+        end
+      end
+
+      bmap('n', '[c', nav_hunk('prev', '[c'), 'Previous hunk')
+      bmap('n', ']c', nav_hunk('next', ']c'), 'Next hunk')
 
       -- CodeDiff can open the file and claim ih before Gitsigns attaches.
       local function bind_hunk_object()
@@ -217,10 +241,15 @@ vim.schedule(function()
   }
 
   -- neogit
-  require('neogit').setup {
-    integrations = { fzf_lua = true },
-  }
-  map('n', '<leader>gg', '<cmd>Neogit<cr>', { desc = 'Show Neogit UI' })
+  -- Heavy plugin: setup and open only on first use, so startup never loads it.
+  local neogit_ready = false
+  map('n', '<leader>gg', function()
+    if not neogit_ready then
+      require('neogit').setup { integrations = { fzf_lua = true } }
+      neogit_ready = true
+    end
+    require('neogit').open()
+  end, { desc = 'Show Neogit UI' })
 
   -- mini.indentscope
   require('mini.indentscope').setup {}
@@ -228,18 +257,28 @@ vim.schedule(function()
   -- which-key
   require('which-key').setup {
     spec = {
+      {
+        '<leader>b',
+        group = 'buffer',
+        icon = { icon = '', color = 'cyan' },
+        expand = function()
+          return require('which-key.extras').expand.buf()
+        end,
+      },
+      { '<leader>w', group = 'window', icon = { icon = '', color = 'blue' }, proxy = '<c-w>' },
       { '<leader>c', group = 'code', icon = { icon = '', color = 'orange' }, mode = { 'n', 'x' } },
       { '<leader>f', group = 'find', icon = { icon = '', color = 'green' } },
       { '<leader>g', group = 'git', icon = { icon = '', color = 'orange' }, mode = { 'n', 'x' } },
       { '<leader>s', group = 'search', icon = { icon = '', color = 'green' }, mode = { 'n', 'x' } },
-      { '<leader>x', group = 'lists', icon = { icon = '', color = 'yellow' } },
+      { '<leader>x', group = 'diagnostics', icon = { icon = '', color = 'yellow' } },
       { '<leader>t', group = 'tools', icon = { icon = '', color = 'purple' } },
       { '<leader>y', icon = { icon = '', color = 'yellow' }, mode = { 'n', 'x' } },
       { '<leader>Y', group = 'copy path', icon = { icon = '', color = 'yellow' } },
       { '<leader>p', icon = { icon = '', color = 'green' }, mode = { 'n', 'x' } },
       { '[', group = 'previous', icon = { icon = '', color = 'blue' } },
       { ']', group = 'next', icon = { icon = '', color = 'blue' } },
-      { 'g', group = 'goto', icon = { icon = '', color = 'blue' } },
+      { 'g', group = 'goto', icon = { icon = '', color = 'blue' }, mode = { 'n', 'x' } },
+      { 'gr', group = 'lsp', icon = { icon = '', color = 'orange' }, mode = { 'n', 'x' } },
     },
   }
 
@@ -255,11 +294,9 @@ end)
 vim.api.nvim_create_autocmd({ 'InsertEnter', 'CmdlineEnter' }, {
   once = true,
   callback = function()
-    vim.pack.add {
-      'https://github.com/rafamadriz/friendly-snippets',
-      { src = 'https://github.com/saghen/blink.cmp', version = vim.version.range '1.*' },
-    }
-    require('blink.cmp').setup {}
+    vim.schedule(function()
+      require('blink.cmp').setup {}
+    end)
   end,
 })
 
@@ -267,7 +304,8 @@ vim.api.nvim_create_autocmd('FileType', {
   pattern = 'markdown',
   once = true,
   callback = function()
-    vim.pack.add { 'https://github.com/MeanderingProgrammer/render-markdown.nvim' }
-    require('render-markdown').setup {}
+    vim.schedule(function()
+      require('render-markdown').setup {}
+    end)
   end,
 })
