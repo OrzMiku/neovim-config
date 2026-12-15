@@ -66,7 +66,7 @@ vim.schedule(function()
     'https://github.com/NeogitOrg/neogit',
     'https://github.com/esmuellert/codediff.nvim',
     'https://github.com/nvim-mini/mini.indentscope',
-    'https://github.com/folke/which-key.nvim',
+    'https://github.com/nvim-mini/mini.clue',
     'https://github.com/brianhuster/live-preview.nvim',
     'https://github.com/nabekou29/open-by-http.nvim',
     -- Installed at startup so the first InsertEnter / markdown open never clones synchronously.
@@ -155,6 +155,7 @@ vim.schedule(function()
   vim.api.nvim_create_autocmd('LspAttach', {
     callback = function(ev)
       vim.keymap.set('n', 'gO', fzf.lsp_document_symbols, { buffer = ev.buf, desc = 'Document symbols' })
+      require('mini.clue').ensure_buf_triggers(ev.buf)
     end,
   })
 
@@ -237,6 +238,8 @@ vim.schedule(function()
       end, 'Blame line')
       bmap('n', '<leader>gB', gitsigns.blame, 'Blame buffer')
       bmap('n', '<leader>gt', gitsigns.toggle_current_line_blame, 'Toggle line blame')
+
+      require('mini.clue').ensure_buf_triggers(bufnr)
     end,
   }
 
@@ -254,31 +257,44 @@ vim.schedule(function()
   -- mini.indentscope
   require('mini.indentscope').setup {}
 
-  -- which-key
-  require('which-key').setup {
-    spec = {
-      {
-        '<leader>b',
-        group = 'buffer',
-        icon = { icon = '', color = 'cyan' },
-        expand = function()
-          return require('which-key.extras').expand.buf()
-        end,
+  -- mini.clue
+  local mc = require 'mini.clue'
+  mc.setup {
+    triggers = {
+      { mode = { 'n', 'x' }, keys = '<Leader>' },
+      { mode = { 'n', 'x' }, keys = 'g' },
+      { mode = 'n', keys = '[' },
+      { mode = 'n', keys = ']' },
+      { mode = 'n', keys = '<C-w>' },
+      { mode = { 'n', 'x' }, keys = "'" },
+      { mode = { 'n', 'x' }, keys = '`' },
+      { mode = { 'n', 'x' }, keys = '"' },
+      { mode = { 'i', 'c' }, keys = '<C-r>' },
+    },
+    clues = {
+      mc.gen_clues.g(),
+      mc.gen_clues.square_brackets(),
+      mc.gen_clues.windows { submode_move = true, submode_navigate = true, submode_resize = true },
+      mc.gen_clues.marks(),
+      mc.gen_clues.registers(),
+      { mode = { 'n', 'x' }, keys = '<Leader>c', desc = 'Code' },
+      { mode = 'n', keys = '<Leader>f', desc = 'Find' },
+      { mode = { 'n', 'x' }, keys = '<Leader>g', desc = 'Git' },
+      { mode = { 'n', 'x' }, keys = '<Leader>s', desc = 'Search' },
+      { mode = 'n', keys = '<Leader>x', desc = 'Diagnostics' },
+      { mode = 'n', keys = '<Leader>t', desc = 'Tools' },
+      { mode = 'n', keys = '<Leader>Y', desc = 'Copy path' },
+      { mode = { 'n', 'x' }, keys = 'g', desc = 'Goto' },
+      { mode = { 'n', 'x' }, keys = 'gr', desc = 'LSP' },
+    },
+    window = {
+      delay = 150,
+      config = {
+        width = 'auto',
+        anchor = 'SE',
+        row = 'auto',
+        col = 'auto',
       },
-      { '<leader>w', group = 'window', icon = { icon = '', color = 'blue' }, proxy = '<c-w>' },
-      { '<leader>c', group = 'code', icon = { icon = '', color = 'orange' }, mode = { 'n', 'x' } },
-      { '<leader>f', group = 'find', icon = { icon = '', color = 'green' } },
-      { '<leader>g', group = 'git', icon = { icon = '', color = 'orange' }, mode = { 'n', 'x' } },
-      { '<leader>s', group = 'search', icon = { icon = '', color = 'green' }, mode = { 'n', 'x' } },
-      { '<leader>x', group = 'diagnostics', icon = { icon = '', color = 'yellow' } },
-      { '<leader>t', group = 'tools', icon = { icon = '', color = 'purple' } },
-      { '<leader>y', icon = { icon = '', color = 'yellow' }, mode = { 'n', 'x' } },
-      { '<leader>Y', group = 'copy path', icon = { icon = '', color = 'yellow' } },
-      { '<leader>p', icon = { icon = '', color = 'green' }, mode = { 'n', 'x' } },
-      { '[', group = 'previous', icon = { icon = '', color = 'blue' } },
-      { ']', group = 'next', icon = { icon = '', color = 'blue' } },
-      { 'g', group = 'goto', icon = { icon = '', color = 'blue' }, mode = { 'n', 'x' } },
-      { 'gr', group = 'lsp', icon = { icon = '', color = 'orange' }, mode = { 'n', 'x' } },
     },
   }
 
