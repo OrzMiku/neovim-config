@@ -288,7 +288,7 @@ vim.schedule(function()
       { mode = { 'n', 'x' }, keys = 'gr', desc = 'LSP' },
     },
     window = {
-      delay = 150,
+      delay = 500,
       config = {
         width = 'auto',
         anchor = 'SE',
