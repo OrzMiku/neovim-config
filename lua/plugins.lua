@@ -302,26 +302,23 @@ vim.schedule(function()
   require('open-by-http').setup {
     auto_start = false,
   }
+
+  vim.api.nvim_create_autocmd({ 'InsertEnter', 'CmdlineEnter' }, {
+    once = true,
+    callback = function()
+      vim.schedule(function()
+        require('blink.cmp').setup {}
+      end)
+    end,
+  })
+
+  vim.api.nvim_create_autocmd('FileType', {
+    pattern = 'markdown',
+    once = true,
+    callback = function()
+      vim.schedule(function()
+        require('render-markdown').setup {}
+      end)
+    end,
+  })
 end)
-
---------------------------------------------------------------------------------
---- On-demand
---------------------------------------------------------------------------------
-vim.api.nvim_create_autocmd({ 'InsertEnter', 'CmdlineEnter' }, {
-  once = true,
-  callback = function()
-    vim.schedule(function()
-      require('blink.cmp').setup {}
-    end)
-  end,
-})
-
-vim.api.nvim_create_autocmd('FileType', {
-  pattern = 'markdown',
-  once = true,
-  callback = function()
-    vim.schedule(function()
-      require('render-markdown').setup {}
-    end)
-  end,
-})
